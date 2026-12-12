@@ -27,7 +27,7 @@ um experimento, e fica por último.
 | 1 a 4 | v0.1.0 | Concluídas |
 | 5 — Distribuição | v0.1.0 | **Lançada**; o nome ainda pode mudar |
 | Ajustes de edição | v0.1.1 | **Lançada**: girar e espelhar, fundo como camada, cursores |
-| Aninhar tarefas | v0.1.2 | Implementada, ainda não lançada |
+| Aninhar tarefas | v0.1.2 | **Lançada**: subtarefas, marcação em conjunto e contagem |
 | 6 — Props interativos | v0.2 | A fazer |
 | 7 — Cor e gradientes | v0.3 | A fazer |
 | 8 — Máscaras e cor por máscara | v0.4 | A fazer |
@@ -210,7 +210,7 @@ Lançada em 2026-11-17, a partir de pedidos feitos usando a v0.1.0:
 
 ### v0.1.2 — Aninhar tarefas
 
-**Implementada, ainda não lançada.** Uma tarefa de checklist pode ter subtarefas, desenhadas com recuo abaixo dela, em
+Lançada em 2026-12-12. Uma tarefa de checklist pode ter subtarefas, desenhadas com recuo abaixo dela, em
 **até três níveis**, contando a tarefa principal. Por exemplo, com a contagem ligada:
 
 ```text
