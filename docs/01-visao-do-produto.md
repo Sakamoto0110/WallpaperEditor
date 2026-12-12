@@ -74,7 +74,7 @@ dele viriam achatadas no fundo:
 | Item | Exemplo de uso |
 |---|---|
 | **Imagem** | Um cheatsheet de uma linguagem, ou qualquer imagem escolhida por você, com posição, tamanho, rotação e opacidade. Com opção de tamanho real, para um cheatsheet continuar legível |
-| **Checklist** | Lista de tarefas: adicionar, remover e marcar entradas |
+| **Checklist** | Lista de tarefas: adicionar, remover e marcar entradas, com subtarefas em até três níveis |
 | **Texto** | Texto livre, com várias linhas: anotações, atalhos, lembretes. Alinhado à esquerda, ao centro, à direita ou justificado, e em negrito ou itálico |
 | **Contador** | Um número com rótulo, mudado de um em um: dias seguidos, itens feitos |
 | **Barra de progresso** | Uma porcentagem com rótulo: leitura de um livro, andamento de um projeto |

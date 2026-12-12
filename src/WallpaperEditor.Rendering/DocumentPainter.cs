@@ -350,25 +350,50 @@ public static class StyledItemPainter
         var textBrush = ParseBrush(item.Style.Color, "#FFFFFF");
         var y = padding;
 
-        if (item.Title.Length > 0)
-        {
-            var title = Text(item.Title, item.Style.Font, size * 1.25, FontWeights.SemiBold, textBrush, width - (padding * 2));
-            context?.DrawText(title, new Point(padding, y));
-            y += title.Height + (size * 0.7);
-        }
-
         var box = size * 0.95;
-        var textLeft = padding + box + (size * 0.6);
         var rowGap = size * 0.55;
+
+        // One level deeper puts a subtask's box under the text of the task above.
+        var indent = box + (size * 0.6);
 
         var dimBrush = textBrush.Clone();
         dimBrush.Opacity = 0.55;
         dimBrush.Freeze();
 
-        for (var i = 0; i < item.Entries.Count; i++)
+        var entries = ChecklistTree.Normalize(item.Entries);
+
+        // A count sits against the right edge, and the text it belongs to wraps before reaching it.
+        FormattedText? CountOf(int index)
         {
-            var entry = item.Entries[i];
-            var text = Text(entry.Text, item.Style.Font, size, FontWeights.Normal, entry.Done ? dimBrush : textBrush, width - textLeft - padding);
+            var (done, total) = ChecklistTree.Count(entries, index);
+            return item.ShowCounts && total > 0 ? Text($"{done}/{total}", item.Style.Font, size, FontWeights.Normal, dimBrush, width) : null;
+        }
+
+        double RoomFor(FormattedText? count) => count is null ? 0 : count.Width + (size * 0.6);
+
+        if (item.Title.Length > 0)
+        {
+            var count = CountOf(-1);
+            var title = Text(item.Title, item.Style.Font, size * 1.25, FontWeights.SemiBold, textBrush, width - (padding * 2) - RoomFor(count));
+            if (context is not null)
+            {
+                context.DrawText(title, new Point(padding, y));
+                if (count is not null)
+                {
+                    context.DrawText(count, new Point(width - padding - count.Width, y + title.Baseline - count.Baseline));
+                }
+            }
+
+            y += title.Height + (size * 0.7);
+        }
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            var left = padding + (entry.Level * indent);
+            var textLeft = left + indent;
+            var count = CountOf(i);
+            var text = Text(entry.Text, item.Style.Font, size, FontWeights.Normal, entry.Done ? dimBrush : textBrush, width - textLeft - padding - RoomFor(count));
             if (entry.Done)
             {
                 text.SetTextDecorations(TextDecorations.Strikethrough);
@@ -378,14 +403,19 @@ public static class StyledItemPainter
             {
                 // Aligned with the first line of the text, which may wrap onto more.
                 var firstLineHeight = size * 1.33;
-                DrawCheckbox(context, new Rect(padding, y + ((firstLineHeight - box) / 2), box, box), entry.Done, textBrush, dimBrush, item.Style.TextOpacity);
+                var area = new Rect(left, y + ((firstLineHeight - box) / 2), box, box);
+                DrawCheckbox(context, area, entry.Done, ChecklistTree.IsPartial(entries, i), textBrush, dimBrush, item.Style.TextOpacity);
                 context.DrawText(text, new Point(textLeft, y));
+                if (count is not null)
+                {
+                    context.DrawText(count, new Point(width - padding - count.Width, y));
+                }
             }
 
             // The whole row, not only the box: a task is easier to hit by its text.
             pass.Hotspots?.Add(new Hotspot(HotspotAction.ToggleEntry, new Rect(0, y - (rowGap / 2), width, text.Height + rowGap), entry.Id));
 
-            y += text.Height + (i < item.Entries.Count - 1 ? rowGap : 0);
+            y += text.Height + (i < entries.Count - 1 ? rowGap : 0);
         }
 
         return y + padding;
@@ -586,7 +616,7 @@ public static class StyledItemPainter
     /// Geometry rather than the ☐ and ☑ characters: those come from a fallback font and were measured coming out
     /// at different sizes from each other.
     /// </summary>
-    private static void DrawCheckbox(DrawingContext context, Rect box, bool done, Brush color, Brush dim, double opacity)
+    private static void DrawCheckbox(DrawingContext context, Rect box, bool done, bool partial, Brush color, Brush dim, double opacity)
     {
         var thickness = Math.Max(1.5, box.Width * 0.09);
         var radius = box.Width * 0.18;
@@ -594,6 +624,14 @@ public static class StyledItemPainter
         if (!done)
         {
             context.DrawRoundedRectangle(null, new Pen(color, thickness), box, radius, radius);
+            if (partial)
+            {
+                // A dash: some of the subtasks are done.
+                var pen = new Pen(color, thickness * 1.3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                var middle = box.Top + (box.Height / 2);
+                context.DrawLine(pen, new Point(box.Left + (box.Width * 0.28), middle), new Point(box.Right - (box.Width * 0.28), middle));
+            }
+
             return;
         }
 

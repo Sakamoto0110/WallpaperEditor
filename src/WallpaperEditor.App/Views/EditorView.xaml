@@ -8,6 +8,11 @@
             <Setter Property="Margin" Value="0,10,0,4" />
             <Setter Property="Opacity" Value="0.8" />
         </Style>
+        <Style x:Key="EntryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="MinWidth" Value="32" />
+            <Setter Property="Padding" Value="6,0" />
+        </Style>
         <Style x:Key="Heading" TargetType="TextBlock">
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -229,28 +234,60 @@
                             <TextBox AutomationProperties.Name="Título" Text="{Binding ChecklistTitle}" />
 
                             <TextBlock Style="{StaticResource Caption}" Text="Tarefas" />
-                            <ItemsControl ItemsSource="{Binding Entries}">
+                            <ItemsControl x:Name="EntryList" ItemsSource="{Binding Entries}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Margin="0,0,0,4">
+                                        <Grid Margin="{Binding Indent}">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <CheckBox MinWidth="0"
                                                       VerticalAlignment="Center"
                                                       AutomationProperties.Name="{Binding Text}"
                                                       IsChecked="{Binding Done}" />
                                             <TextBox Grid.Column="1"
-                                                     Margin="4,0"
+                                                     Margin="4,0,0,0"
                                                      AutomationProperties.Name="Texto da tarefa"
+                                                     PreviewKeyDown="OnEntryKeyDown"
                                                      Text="{Binding Text}" />
-                                            <Button Grid.Column="2"
-                                                    AutomationProperties.Name="Remover tarefa"
-                                                    Command="{Binding DataContext.RemoveEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"
-                                                    Content="×" />
+                                            <StackPanel Grid.Row="1"
+                                                        Grid.Column="1"
+                                                        Margin="4,2,0,6"
+                                                        HorizontalAlignment="Right"
+                                                        Orientation="Horizontal">
+                                                <Button Style="{StaticResource EntryButton}"
+                                                        AutomationProperties.Name="Voltar um nível"
+                                                        Command="{Binding DataContext.OutdentEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="←"
+                                                        IsEnabled="{Binding CanOutdent}"
+                                                        ToolTip="Voltar um nível (Shift+Tab)" />
+                                                <Button Style="{StaticResource EntryButton}"
+                                                        AutomationProperties.Name="Recuar um nível"
+                                                        Command="{Binding DataContext.IndentEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="→"
+                                                        IsEnabled="{Binding CanIndent}"
+                                                        ToolTip="Recuar um nível (Tab)" />
+                                                <Button Style="{StaticResource EntryButton}"
+                                                        AutomationProperties.Name="Adicionar subtarefa"
+                                                        Command="{Binding DataContext.AddSubtaskCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="+"
+                                                        IsEnabled="{Binding CanAddSubtask}"
+                                                        ToolTip="Adicionar subtarefa" />
+                                                <Button Style="{StaticResource EntryButton}"
+                                                        AutomationProperties.Name="Remover tarefa"
+                                                        Command="{Binding DataContext.RemoveEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="×"
+                                                        ToolTip="Remover, com as subtarefas" />
+                                            </StackPanel>
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -271,6 +308,9 @@
                                         Command="{Binding AddEntryCommand}"
                                         Content="Adicionar" />
                             </Grid>
+                            <CheckBox Margin="0,8,0,0"
+                                      Content="Mostrar a contagem (1/2)"
+                                      IsChecked="{Binding ChecklistShowCounts}" />
                         </StackPanel>
 
                         <!-- Free text -->

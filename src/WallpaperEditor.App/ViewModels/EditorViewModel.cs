@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -51,24 +52,43 @@ public sealed partial class EntryRow(ChecklistEntry initial, Action<EntryRow, st
 
     public string Id { get; } = initial.Id;
 
+    /// <summary>Indents the row in the inspector, as the subtask is indented on the wallpaper.</summary>
+    public Thickness Indent => new(entry.Level * 16, 0, 0, 0);
+
+    [ObservableProperty]
+    public partial bool CanIndent { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanOutdent { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanAddSubtask { get; set; }
+
+    /// <summary>Some subtasks done, not all: the box shows a dash.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Done))]
+    public partial bool IsPartial { get; set; }
+
     /// <summary>Updates in place: recreating rows on every click would lose focus and jump the scroll position.</summary>
     public void Update(ChecklistEntry updated)
     {
         entry = updated;
         OnPropertyChanged(nameof(Done));
         OnPropertyChanged(nameof(Text));
+        OnPropertyChanged(nameof(Indent));
     }
 
     /// <summary>
     /// A two-way binding rather than a command: UI Automation, which screen readers use, toggles a checkbox
     /// without raising the click that would run a command.
     /// </summary>
-    public bool Done
+    public bool? Done
     {
-        get => entry.Done;
+        get => entry.Done ? true : IsPartial ? null : false;
         set
         {
-            if (value != entry.Done)
+            // Clicking a box with a dash asks for everything under it to be done.
+            if (value != Done)
             {
                 toggle(this);
             }
@@ -165,6 +185,12 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     public ObservableCollection<HistoryRow> History { get; } = [];
 
     public ObservableCollection<EntryRow> Entries { get; } = [];
+
+    /// <summary>A new subtask is waiting to be named, so the view puts the cursor in it.</summary>
+    public event EventHandler<EntryRow>? EntryFocusRequested;
+
+    [ObservableProperty]
+    public partial bool ChecklistShowCounts { get; set; }
 
     /// <summary>Topmost first, the way a person reads a stack of things.</summary>
     public ObservableCollection<ItemRow> Items { get; } = [];
@@ -579,6 +605,14 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    partial void OnChecklistShowCountsChanged(bool value)
+    {
+        if (!_syncing && SelectedItem is ChecklistItem list)
+        {
+            Edit(() => _editor.SetChecklistCounts(list.Id, value));
+        }
+    }
+
     partial void OnItemFontSizeChanged(double value)
     {
         if (!_syncing && SelectedItem is StyledItem item)
@@ -982,6 +1016,40 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
         }
     }
 
+    [RelayCommand]
+    private void IndentEntry(EntryRow row)
+    {
+        if (SelectedItem is ChecklistItem list)
+        {
+            Edit(() => _editor.IndentEntry(list.Id, row.Id));
+        }
+    }
+
+    [RelayCommand]
+    private void OutdentEntry(EntryRow row)
+    {
+        if (SelectedItem is ChecklistItem list)
+        {
+            Edit(() => _editor.OutdentEntry(list.Id, row.Id));
+        }
+    }
+
+    [RelayCommand]
+    private void AddSubtask(EntryRow row)
+    {
+        if (SelectedItem is not ChecklistItem list)
+        {
+            return;
+        }
+
+        string? added = null;
+        Edit(() => added = _editor.AddSubtask(list.Id, row.Id, "Nova subtarefa"));
+        if (Entries.FirstOrDefault(e => e.Id == added) is { } created)
+        {
+            EntryFocusRequested?.Invoke(this, created);
+        }
+    }
+
     /// <summary>Like every change, marking a task only reaches the monitor through "Atualizar wallpaper".</summary>
     private void ToggleEntry(EntryRow row)
     {
@@ -1125,6 +1193,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
 
                 case ChecklistItem list:
                     ChecklistTitle = list.Title;
+                    ChecklistShowCounts = list.ShowCounts;
                     SyncEntries(list);
                     break;
 
@@ -1188,20 +1257,29 @@ public sealed partial class EditorViewModel : ObservableObject, IDisposable
     /// <summary>Keeps existing rows when the same entries are still there, as after marking one.</summary>
     private void SyncEntries(ChecklistItem list)
     {
-        if (Entries.Select(e => e.Id).SequenceEqual(list.Entries.Select(e => e.Id)))
+        var entries = ChecklistTree.Normalize(list.Entries);
+        if (Entries.Select(e => e.Id).SequenceEqual(entries.Select(e => e.Id)))
         {
             for (var i = 0; i < Entries.Count; i++)
             {
-                Entries[i].Update(list.Entries[i]);
+                Entries[i].Update(entries[i]);
             }
-
-            return;
+        }
+        else
+        {
+            Entries.Clear();
+            foreach (var entry in entries)
+            {
+                Entries.Add(new EntryRow(entry, CommitEntryText, ToggleEntry));
+            }
         }
 
-        Entries.Clear();
-        foreach (var entry in list.Entries)
+        for (var i = 0; i < Entries.Count; i++)
         {
-            Entries.Add(new EntryRow(entry, CommitEntryText, ToggleEntry));
+            Entries[i].IsPartial = ChecklistTree.IsPartial(entries, i);
+            Entries[i].CanIndent = ChecklistTree.CanIndent(entries, i);
+            Entries[i].CanOutdent = ChecklistTree.CanOutdent(entries, i);
+            Entries[i].CanAddSubtask = ChecklistTree.CanAddSubtask(entries, i);
         }
     }
 

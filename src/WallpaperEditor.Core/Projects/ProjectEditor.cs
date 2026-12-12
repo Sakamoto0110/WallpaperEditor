@@ -366,25 +366,111 @@ public sealed class ProjectEditor(ProjectFolder project, Func<StyledItem, double
 
         var item = Checklist(itemId);
         var entry = new ChecklistEntry(DocumentItem.NewId(), text.Trim(), Done: false);
-        ReplaceStyled(item with { Entries = [.. item.Entries, entry] }, ChangeKinds.EntryAdded, $"Adicionou a tarefa {Quoted(entry.Text)}");
+        ReplaceEntries(item, [.. item.Entries, entry], ChangeKinds.EntryAdded, $"Adicionou a tarefa {Quoted(entry.Text)}");
     }
 
+    /// <summary>A new subtask, after the ones the task already has.</summary>
+    /// <returns>The id of the new entry.</returns>
+    public string AddSubtask(string itemId, string parentId, string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+
+        var item = Checklist(itemId);
+        var (entries, index) = Located(item, parentId);
+        if (!ChecklistTree.CanAddSubtask(entries, index))
+        {
+            throw new InvalidOperationException($"Entry {parentId} is at the last level.");
+        }
+
+        var parent = entries[index];
+        var entry = new ChecklistEntry(DocumentItem.NewId(), text.Trim(), Done: false, parent.Level + 1);
+        entries.Insert(ChecklistTree.SubtreeEnd(entries, index), entry);
+        ReplaceEntries(item, entries, ChangeKinds.EntryAdded, $"Adicionou uma subtarefa em {Quoted(parent.Text)}");
+        return entry.Id;
+    }
+
+    /// <summary>Removes a task with its subtasks.</summary>
     public void RemoveEntry(string itemId, string entryId)
     {
         var item = Checklist(itemId);
-        var entry = RequiredEntry(item, entryId);
-        ReplaceStyled(item with { Entries = [.. item.Entries.Where(e => e.Id != entryId)] }, ChangeKinds.EntryRemoved, $"Removeu a tarefa {Quoted(entry.Text)}");
+        var (entries, index) = Located(item, entryId);
+        var entry = entries[index];
+        var subtasks = ChecklistTree.SubtreeEnd(entries, index) - index - 1;
+        entries.RemoveRange(index, subtasks + 1);
+
+        var with = subtasks switch
+        {
+            0 => string.Empty,
+            1 => " e a subtarefa dela",
+            _ => $" e as {subtasks} subtarefas dela",
+        };
+        ReplaceEntries(item, entries, ChangeKinds.EntryRemoved, $"Removeu a tarefa {Quoted(entry.Text)}{with}");
     }
 
+    /// <summary>Marks or unmarks a task and all of its subtasks. The tasks above follow from theirs.</summary>
     public void ToggleEntry(string itemId, string entryId)
     {
         var item = Checklist(itemId);
-        var entry = RequiredEntry(item, entryId);
-        var verb = entry.Done ? "Desmarcou" : "Marcou";
-        ReplaceStyled(
-            item with { Entries = [.. item.Entries.Select(e => e.Id == entryId ? e with { Done = !e.Done } : e)] },
-            ChangeKinds.EntryToggled,
-            $"{verb} a tarefa {Quoted(entry.Text)}");
+        var (entries, index) = Located(item, entryId);
+        var entry = entries[index];
+        var done = !entry.Done;
+        var end = ChecklistTree.SubtreeEnd(entries, index);
+        for (var i = index; i < end; i++)
+        {
+            entries[i] = entries[i] with { Done = done };
+        }
+
+        var verb = done ? "Marcou" : "Desmarcou";
+        ReplaceEntries(item, entries, ChangeKinds.EntryToggled, $"{verb} a tarefa {Quoted(entry.Text)}");
+    }
+
+    /// <summary>Makes a task, with its subtasks, a subtask of the one above. Does nothing where that cannot be.</summary>
+    public void IndentEntry(string itemId, string entryId) => ShiftEntry(itemId, entryId, 1);
+
+    /// <summary>
+    /// Brings a subtask, with its own, up a level. The order does not change, so the tasks that followed it at its
+    /// old level become its subtasks.
+    /// </summary>
+    public void OutdentEntry(string itemId, string entryId) => ShiftEntry(itemId, entryId, -1);
+
+    public void SetChecklistCounts(string itemId, bool show)
+    {
+        var item = Checklist(itemId);
+        if (show != item.ShowCounts)
+        {
+            var verb = show ? "Mostrou" : "Ocultou";
+            ReplaceStyled(item with { ShowCounts = show }, ChangeKinds.ItemEdited, $"{verb} a contagem {Of(item)}");
+        }
+    }
+
+    private void ShiftEntry(string itemId, string entryId, int levels)
+    {
+        var item = Checklist(itemId);
+        var (entries, index) = Located(item, entryId);
+        if (!(levels > 0 ? ChecklistTree.CanIndent(entries, index) : ChecklistTree.CanOutdent(entries, index)))
+        {
+            return;
+        }
+
+        var end = ChecklistTree.SubtreeEnd(entries, index);
+        for (var i = index; i < end; i++)
+        {
+            entries[i] = entries[i] with { Level = entries[i].Level + levels };
+        }
+
+        var entry = entries[index];
+        var label = levels > 0 ? $"Recuou a tarefa {Quoted(entry.Text)}" : $"Subiu um nível a tarefa {Quoted(entry.Text)}";
+        ReplaceEntries(item, entries, ChangeKinds.EntryLevelChanged, label);
+    }
+
+    private void ReplaceEntries(ChecklistItem item, IReadOnlyList<ChecklistEntry> entries, string kind, string label) =>
+        ReplaceStyled(item with { Entries = ChecklistTree.RollUp(ChecklistTree.Normalize(entries)) }, kind, label);
+
+    private static (List<ChecklistEntry> Entries, int Index) Located(ChecklistItem item, string entryId)
+    {
+        var entries = ChecklistTree.Normalize(item.Entries).ToList();
+        var index = entries.FindIndex(e => e.Id == entryId);
+        return index >= 0 ? (entries, index) : throw new InvalidOperationException($"No entry {entryId}.");
     }
 
     public void EditEntry(string itemId, string entryId, string text)

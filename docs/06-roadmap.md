@@ -27,6 +27,7 @@ um experimento, e fica por último.
 | 1 a 4 | v0.1.0 | Concluídas |
 | 5 — Distribuição | v0.1.0 | **Lançada**; o nome ainda pode mudar |
 | Ajustes de edição | v0.1.1 | **Lançada**: girar e espelhar, fundo como camada, cursores |
+| Aninhar tarefas | v0.1.2 | Implementada, ainda não lançada |
 | 6 — Props interativos | v0.2 | A fazer |
 | 7 — Cor e gradientes | v0.3 | A fazer |
 | 8 — Máscaras e cor por máscara | v0.4 | A fazer |
@@ -206,6 +207,40 @@ Lançada em 2026-11-17, a partir de pedidos feitos usando a v0.1.0:
 - [x] Arrastar um lado ou canto de uma imagem além do oposto continua do outro lado, espelhando-a, numa revisão só
 - [x] Cursores de seta dupla diagonal nos cantos e horizontal ou vertical nos lados, girando com o item; a seta de
   quatro pontas só para mover; um lado pode ser pego em qualquer ponto da linha; cursor de rotação na alça de girar
+
+### v0.1.2 — Aninhar tarefas
+
+**Implementada, ainda não lançada.** Uma tarefa de checklist pode ter subtarefas, desenhadas com recuo abaixo dela, em
+**até três níveis**, contando a tarefa principal. Por exemplo, com a contagem ligada:
+
+```text
+Mudança de apartamento                      1/3
+▣ Antes da mudança                          1/2
+    ☑ Contratar o frete
+    ☐ Encaixotar os livros
+☑ Documentos                                1/1
+    ☑ Contrato assinado
+☐ No dia                                    0/1
+    ☐ Conferir o caminhão                   0/1
+        ☐ Caixas marcadas como frágil
+```
+
+`▣` é a caixa com traço: parte das subtarefas está feita.
+
+- [x] Formato: cada tarefa guarda seu nível num campo opcional, sem novo `formatVersion`
+  ([03 — Formato de projeto](03-formato-de-projeto.md)). Um projeto atual abre sem mudança
+- [x] Editar no painel lateral: recuar e voltar um nível (botões, `Tab` e `Shift+Tab`), adicionar uma subtarefa direto
+  numa tarefa, e remover uma tarefa com as subtarefas. Voltar um nível não muda a ordem: as tarefas que vinham depois,
+  no nível antigo, viram subtarefas dela. Onde a tarefa não pode mudar de nível, o `Tab` passa o foco adiante
+- [x] Desenhar no wallpaper, com recuo por nível e a linha inteira clicável, no editor e no companion
+- [x] Marcação em conjunto: marcar ou desmarcar uma tarefa faz o mesmo com as subtarefas; a última subtarefa marcada
+  marca a de cima; a caixa mostra um traço quando só parte está feita
+- [x] Contagem como `1/2`, ao lado da tarefa e no título, como opção de cada checklist, desligada por padrão
+- [x] Histórico e testes das operações, do desenho e de onde clicar
+- [ ] **Usuário:** usar as subtarefas num wallpaper de verdade, inclusive pela janela do companion
+
+**Depois, se fizer falta:** recolher um grupo concluído, reordenar tarefas levando as subtarefas junto, e um visual
+próprio para as subtarefas (letra menor ou linha guia).
 
 ## Fase 6 — Props interativos
 

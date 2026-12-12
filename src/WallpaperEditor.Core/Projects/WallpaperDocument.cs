@@ -73,6 +73,10 @@ public sealed record ChecklistItem : StyledItem
     public string Title { get; init; } = string.Empty;
 
     public IReadOnlyList<ChecklistEntry> Entries { get; init; } = [];
+
+    /// <summary>Shows how many tasks and subtasks are done, such as 1/2. Left out of the file when off.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ShowCounts { get; init; }
 }
 
 /// <summary>Free text. Line breaks are always stored as <c>\n</c>, so a project reads the same anywhere.</summary>
@@ -104,7 +108,17 @@ public sealed record TextItem : StyledItem
     }
 }
 
-public sealed record ChecklistEntry(string Id, string Text, bool Done);
+/// <param name="Id">Stable across revisions.</param>
+/// <param name="Text">What to do.</param>
+/// <param name="Done">Whether it is checked off.</param>
+/// <param name="Level">
+/// How deep a subtask sits; see <see cref="ChecklistTree"/>. Left out of the file at the top, as in older projects.
+/// </param>
+public sealed record ChecklistEntry(
+    string Id,
+    string Text,
+    bool Done,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Level = 0);
 
 /// <summary>
 /// A value the user changes by clicking in the editor, such as a counter. On the wallpaper it is only a picture of
@@ -257,6 +271,9 @@ public static class ChangeKinds
     public const string EntryRemoved = "checklist-entry-removed";
     public const string EntryToggled = "checklist-entry-toggled";
     public const string EntryEdited = "checklist-entry-edited";
+
+    /// <summary>A task became a subtask, or came back up a level.</summary>
+    public const string EntryLevelChanged = "checklist-entry-level-changed";
 
     /// <summary>A counter, a progress bar or a switch changed its value.</summary>
     public const string ValueChanged = "value-changed";

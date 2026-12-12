@@ -119,7 +119,7 @@ reexecutado para abrir uma revisão.
         "title": "Hoje",
         "entries": [
           { "id": "e1", "text": "Revisar a documentação", "done": true },
-          { "id": "e2", "text": "Testar SetWallpaper", "done": false }
+          { "id": "e2", "text": "Testar SetWallpaper", "done": false, "level": 1 }
         ],
         "style": { "font": "Segoe UI", "size": 22, "color": "#FFFFFF", "panel": "#BE101218" }
       }
@@ -135,7 +135,7 @@ Os itens são desenhados **na ordem da lista**: o último fica por cima.
 | `type` | Serve para | Campos próprios |
 |---|---|---|
 | `image` | Cheatsheets e qualquer imagem adicionada à composição | `source`, `opacity`, `mirrored` |
-| `checklist` | Listas de tarefas | `title`, `entries`, `style` |
+| `checklist` | Listas de tarefas | `title`, `entries`, `showCounts`, `style` |
 | `text` | Texto livre, com várias linhas | `text`, `align`, `bold`, `italic`, `style` |
 | `counter` | Um número inteiro com rótulo | `label`, `value`, `style` |
 | `progress` | Uma porcentagem de 0 a 100, com rótulo | `label`, `percent`, `style` |
@@ -145,6 +145,12 @@ Os três últimos são **controles**: o valor deles muda com um clique no editor
 arquivo guarda os botões do editor.
 
 Todos têm `id`, `rect` (em pixels do canvas) e `rotation` (em graus). Conteúdo maior que `rect` é recortado.
+
+Em `checklist`, as subtarefas continuam numa lista só: `level` é a profundidade (0, ausente no arquivo, 1 ou 2), e as
+subtarefas de uma tarefa são as entradas logo abaixo dela com `level` maior. Uma tarefa com subtarefas tem `done` quando
+todas têm. Um `level` que não forma uma árvore, num arquivo editado à mão, é lido como o mais próximo que forma.
+`showCounts` mostra a contagem (`1/2`), e fica ausente quando desligado. Os dois campos são opcionais, e por isso não
+mudam o `formatVersion`: uma versão anterior do app mostra a lista plana e, se salvar o projeto, perde os níveis.
 
 Reduzir um cheatsheet pode torná-lo ilegível, e por isso o editor oferece o tamanho real (100%) e avisa ao
 reduzir. Um `rect` do mesmo tamanho do arquivo mantém a imagem pixel a pixel.
@@ -176,6 +182,7 @@ Descrição da mudança, usada na tela de histórico:
 | `item-added` / `item-removed` | Item adicionado ou removido |
 | `item-edited` | Item movido, redimensionado, reordenado ou alterado |
 | `checklist-entry-added` / `-removed` / `-toggled` / `-edited` | Mudança em uma tarefa |
+| `checklist-entry-level-changed` | Uma tarefa virou subtarefa, ou subiu um nível |
 | `value-changed` | Valor de um contador, barra ou alternância |
 | `background-changed` | Troca do fundo |
 | `reverted` | Reversão; inclui `target`, o número da revisão restaurada |

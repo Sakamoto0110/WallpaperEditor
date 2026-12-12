@@ -32,6 +32,47 @@ public sealed class ControlRenderingTests
     }
 
     [Fact]
+    public void A_subtask_is_indented_and_its_whole_row_can_still_be_clicked()
+    {
+        var list = new ChecklistItem
+        {
+            Id = "c",
+            Rect = new ItemRect(0, 0, Width, 300),
+            Entries = [new("a", "Uma", false), new("b", "Duas", false, 1)],
+            Style = Style,
+        };
+        var height = StyledItemPainter.RequiredHeight(list);
+        var rows = StyledItemPainter.Hotspots(list, Width);
+
+        Assert.All(rows, row => Assert.Equal(Width, row.Area.Width));
+
+        // Under the box of a top task there is ink; under the same column of a subtask there is not.
+        var picture = Draw(list, height, interactive: false);
+        var column = new Rect(0, 0, Style.Size * 1.8, 0);
+        Assert.True(Bright(picture, new Rect(column.X, rows[0].Area.Y, column.Width, rows[0].Area.Height)) > 0);
+        Assert.Equal(0, Bright(picture, new Rect(column.X, rows[1].Area.Y + 4, column.Width, rows[1].Area.Height - 4)));
+    }
+
+    [Fact]
+    public void A_count_takes_no_room_unless_asked_for()
+    {
+        var list = new ChecklistItem
+        {
+            Id = "c",
+            Rect = new ItemRect(0, 0, Width, 300),
+            Title = "Hoje",
+            Entries = [new("a", "Uma", false), new("b", "Duas", true, 1)],
+            Style = Style,
+        };
+        var height = StyledItemPainter.RequiredHeight(list);
+        var rows = StyledItemPainter.Hotspots(list, Width);
+        var right = new Rect(Width - (Style.Size * 3), rows[0].Area.Y, Style.Size * 3, rows[0].Area.Height);
+
+        Assert.Equal(0, Bright(Draw(list, height, interactive: false), right));
+        Assert.True(Bright(Draw(list with { ShowCounts = true }, height, interactive: false), right) > 0);
+    }
+
+    [Fact]
     public void The_title_of_a_checklist_is_not_a_task()
     {
         var list = new ChecklistItem { Id = "c", Rect = new ItemRect(0, 0, Width, 300), Title = "Hoje", Entries = [new("a", "Uma", false)], Style = Style };
